@@ -2,11 +2,24 @@
 # Render Mermaid diagrams into one reviewable HTML page.
 #
 # Usage:
-#   render.sh -o OUT.html [--title TITLE] [--shared-lib] [--cdn] [--open] FILE...
+#   render.sh -o OUT.html [--title TITLE] [--eyebrow TEXT] [--status TEXT]
+#             [--meta KEY=VALUE]... [--shared-lib] [--cdn] [--open] FILE...
 #
 # FILE may be:
 #   *.mmd / *.mermaid  — one diagram per file
-#   *.md               — every ```mermaid fenced block becomes a diagram
+#   *.md               — every ```mermaid fenced block becomes a diagram; the
+#                        heading above the fence is the card's label
+#
+# Page (the look is defined in SKILL.md, "The look"):
+#   --title        the page heading (default: Diagram Review)
+#   --eyebrow      small context line above the title, e.g. "Design review · ITER-03"
+#   --status       a status pill, e.g. DRAFT — only with a real value, never invented
+#   --meta K=V     a cell of the metadata grid, e.g. --meta "Stories=US-003"; repeatable
+#   --open         open the page in the default browser afterwards
+#   --print-look css|js   print the page's CSS, or its Mermaid configuration, and exit —
+#                  the exact look, for a page built by hand (a hosted Artifact)
+# A diagram may carry `%% sources: ...` and `%% caption: one sentence ...` lines;
+# both are shown on its card.
 #
 # Library modes (default: self-contained):
 #   default        inline the vendored mermaid build — works offline, from
@@ -24,26 +37,231 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENDOR_LIB="$SCRIPT_DIR/vendor/mermaid.min.js"
-CDN_URL="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"
+CDN_URL="https://cdn.jsdelivr.net/npm/mermaid@11.16.0/dist/mermaid.min.js"
 
 out=""
 title="Diagram Review"
+eyebrow=""
+status=""
+metas=()
 open_after=0
+print_look=""
 lib_mode="inline"
 files=()
 
+need_value() {
+  [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; }
+}
+
 while [ $# -gt 0 ]; do
   case "$1" in
-    -o|--out)      out="$2"; shift 2 ;;
-    --title)       title="$2"; shift 2 ;;
+    -o|--out)      need_value "$@"; out="$2"; shift 2 ;;
+    --title)       need_value "$@"; title="$2"; shift 2 ;;
+    --eyebrow)     need_value "$@"; eyebrow="$2"; shift 2 ;;
+    --status)      need_value "$@"; status="$2"; shift 2 ;;
+    --meta)        need_value "$@"; metas+=("$2"); shift 2 ;;
     --shared-lib)  lib_mode="shared"; shift ;;
     --cdn)         lib_mode="cdn"; shift ;;
     --open)        open_after=1; shift ;;
-    -h|--help)     sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --print-look)  need_value "$@"; print_look="$2"; shift 2 ;;
+    -h|--help)     sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*)            echo "unknown option: $1" >&2; exit 2 ;;
     *)             files+=("$1"); shift ;;
   esac
 done
+
+# --- the look: one definition, used by the page below and printable with
+# --print-look, so a hosted Artifact can be built from exactly the same CSS and
+# Mermaid configuration (SKILL.md, "The look"). ---
+look_css() {
+  cat <<'LOOKCSS'
+  /* The look: SKILL.md, "The look". Blueprint schematic — a technical review
+     tool, not a marketing page. Named faces first, system faces behind them:
+     nothing is fetched, so the page renders the same offline. */
+  :root {
+    --bg: #f4f6f8; --surface: #ffffff; --surface-alt: #e9edf1; --border: #d7dee5;
+    --text: #17222c; --text-muted: #57697a;
+    --accent: #0f6e8c; --accent-strong: #0b5470; --node: #e3f0f5;
+    --status-bg: #fdf1dc; --status-text: #8a5a12; --status-border: #edd9ab;
+    --shadow: 0 1px 2px rgba(23, 34, 44, .06), 0 4px 14px rgba(23, 34, 44, .05);
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1216; --surface: #141b21; --surface-alt: #1a232a; --border: #29343d;
+      --text: #e6edf1; --text-muted: #93a3b0;
+      --accent: #4fb8dd; --accent-strong: #7fd0ea; --node: #17303a;
+      --status-bg: #2c2410; --status-text: #e0b45c; --status-border: #493c1c;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .3);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1216; --surface: #141b21; --surface-alt: #1a232a; --border: #29343d;
+    --text: #e6edf1; --text-muted: #93a3b0;
+    --accent: #4fb8dd; --accent-strong: #7fd0ea; --node: #17303a;
+    --status-bg: #2c2410; --status-text: #e0b45c; --status-border: #493c1c;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .3);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.6 var(--sans); -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); }
+  a:hover { color: var(--accent-strong); }
+  code { font-family: var(--mono); font-size: .9em; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 10; background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1180px; margin: 0 auto; padding: .6rem 1rem;
+    display: flex; align-items: center; gap: 1rem;
+  }
+  .src { font: 600 .8rem var(--mono); color: var(--text-muted); white-space: nowrap;
+         overflow: hidden; text-overflow: ellipsis; max-width: 32ch; }
+  .nav { display: flex; gap: .25rem; margin-left: auto; overflow-x: auto; }
+  .nav a { font: 500 .8rem var(--sans); text-decoration: none; color: var(--text-muted);
+           padding: .3rem .65rem; border-radius: 6px; white-space: nowrap;
+           max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
+  .nav a:hover, .nav a.active { color: var(--accent); background: var(--surface-alt); }
+  .toggle { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border);
+            border-radius: 6px; padding: .3rem .7rem; font: 500 .78rem var(--sans); cursor: pointer; }
+  .toggle:hover { border-color: var(--accent); }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 2.25rem 1rem 4rem; }
+  .hero { margin-bottom: 2rem; }
+  .eyebrow { margin: 0 0 .4rem; font: 600 .75rem var(--mono); letter-spacing: .08em;
+             text-transform: uppercase; color: var(--accent); }
+  .hero h1 { margin: 0; font: 700 1.9rem/1.2 var(--mono); text-wrap: balance; }
+  .pill { display: inline-block; margin-top: .85rem; padding: .2rem .65rem; border-radius: 999px;
+          font: 600 .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase;
+          background: var(--status-bg); color: var(--status-text); border: 1px solid var(--status-border); }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem;
+          margin: 1.25rem 0 0; }
+  .meta div { background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+              padding: .55rem .8rem; }
+  .meta dt { font: 600 .68rem var(--mono); letter-spacing: .06em; text-transform: uppercase;
+             color: var(--text-muted); }
+  .meta dd { margin: .15rem 0 0; font-weight: 500; }
+
+  .diagram-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+                  box-shadow: var(--shadow); padding: 1.25rem 1.4rem 1.4rem; margin: 0 0 1.75rem; }
+  .diagram-card h2 { margin: 0; font: 600 1.05rem/1.3 var(--mono); text-wrap: balance; }
+  .diagram-card .from { margin: .2rem 0 0; font: 500 .74rem var(--mono); color: var(--text-muted); }
+  .diagram-card .caption { margin: .6rem 0 0; color: var(--text); max-width: 78ch; }
+  .diagram-card .sources { margin: .5rem 0 0; font: 500 .74rem var(--mono); color: var(--text-muted); }
+  .diagram-scroll { margin-top: 1.1rem; padding: 1rem; overflow-x: auto; background: var(--bg);
+                    border: 1px solid var(--border); border-radius: 8px; }
+  .mermaid { display: flex; justify-content: center; min-width: min-content; }
+  .mermaid svg { max-width: 100%; height: auto; }
+  /* Until mermaid replaces it, the source stays hidden — raw code would look
+     like a broken render. */
+  .mermaid:not([data-rendered]) { display: none; }
+  .raw, .err { font: 500 .8rem/1.5 var(--mono); white-space: pre-wrap; margin: 0; }
+  .raw { color: var(--text-muted); }
+  .err { color: #c0392b; }
+
+  .banner { display: none; background: var(--status-bg); border: 1px solid var(--status-border);
+            color: var(--status-text); border-radius: 8px; padding: .9rem 1.1rem; margin: 0 0 1.5rem; }
+  footer { border-top: 1px solid var(--border); padding-top: 1rem; color: var(--text-muted);
+           font-size: .8rem; }
+  footer ul { margin: .4rem 0 0; padding-left: 1.1rem; font-family: var(--mono); }
+  @media (max-width: 640px) {
+    .src { display: none; } .hero h1 { font-size: 1.45rem; } .wrap { padding-top: 1.5rem; }
+  }
+  @media print { .topbar { display: none; } .diagram-card { box-shadow: none; break-inside: avoid; } }
+LOOKCSS
+}
+
+look_js() {
+  cat <<'LOOKJS'
+    // The diagrams are drawn from the page's own tokens, so a card and the
+    // diagram inside it can never disagree about a colour (SKILL.md, "The look").
+    function token(name) {
+      return getComputedStyle(root).getPropertyValue(name).trim();
+    }
+    // Single quotes: Mermaid writes the font into style="..." attributes, and a
+    // double quote in the family name cuts the attribute short — labels then
+    // lose their text or get cut off ("fenc=").
+    function diagramFont() {
+      return token("--sans").replace(/"/g, "'");
+    }
+    function config() {
+      return {
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: "base",
+        fontFamily: diagramFont(),
+        flowchart: { curve: "basis", padding: 14, htmlLabels: true },
+        sequence: { mirrorActors: false, actorMargin: 60 },
+        themeVariables: {
+          darkMode: dark,
+          fontFamily: diagramFont(),
+          fontSize: "14px",
+          background: token("--bg"),
+          primaryColor: token("--node"),
+          primaryBorderColor: token("--accent"),
+          primaryTextColor: token("--text"),
+          secondaryColor: token("--surface-alt"),
+          secondaryBorderColor: token("--border"),
+          secondaryTextColor: token("--text"),
+          tertiaryColor: token("--surface"),
+          tertiaryBorderColor: token("--border"),
+          tertiaryTextColor: token("--text"),
+          lineColor: token("--text-muted"),
+          textColor: token("--text"),
+          titleColor: token("--text"),
+          mainBkg: token("--node"),
+          nodeBorder: token("--accent"),
+          clusterBkg: token("--surface-alt"),
+          clusterBorder: token("--border"),
+          edgeLabelBackground: token("--surface"),
+          noteBkgColor: token("--status-bg"),
+          noteTextColor: token("--status-text"),
+          noteBorderColor: token("--status-border"),
+          actorBkg: token("--node"),
+          actorBorder: token("--accent"),
+          actorTextColor: token("--text"),
+          actorLineColor: token("--text-muted"),
+          signalColor: token("--text-muted"),
+          signalTextColor: token("--text"),
+          labelBoxBkgColor: token("--surface-alt"),
+          labelBoxBorderColor: token("--border"),
+          labelTextColor: token("--text"),
+          loopTextColor: token("--text"),
+          activationBkgColor: token("--surface-alt"),
+          activationBorderColor: token("--accent"),
+          sequenceNumberColor: token("--surface"),
+          stateBkg: token("--node"),
+          stateLabelColor: token("--text"),
+          nodeTextColor: token("--text"),
+          transitionColor: token("--text-muted"),
+          transitionLabelColor: token("--text"),
+          specialStateColor: token("--text-muted"),
+          compositeBackground: token("--surface-alt"),
+          compositeTitleBackground: token("--surface-alt"),
+          compositeBorder: token("--border"),
+          labelColor: token("--text"),
+          altBackground: token("--surface-alt"),
+          classText: token("--text"),
+          attributeBackgroundColorOdd: token("--surface"),
+          attributeBackgroundColorEven: token("--surface-alt")
+        }
+      };
+    }
+LOOKJS
+}
+
+case "$print_look" in
+  "") ;;
+  css) look_css; exit 0 ;;
+  js)  look_js;  exit 0 ;;
+  *)   echo "--print-look takes css or js" >&2; exit 2 ;;
+esac
 
 [ -n "$out" ] || { echo "FAIL: -o OUT.html is required" >&2; exit 2; }
 [ "${#files[@]}" -gt 0 ] || { echo "FAIL: no input files" >&2; exit 2; }
@@ -52,7 +270,10 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 html_escape() {
-  sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+  sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'
+}
+esc() {
+  printf '%s' "$1" | html_escape
 }
 
 # Fetch the vendored library on first use, so the skill works offline later.
@@ -80,7 +301,10 @@ if [ "$lib_mode" != "cdn" ] && ! ensure_lib; then
   lib_mode="cdn"
 fi
 
-# Emits: <label>\t<path-to-diagram-body> per line, into $WORK/index
+# Emits one line per diagram into $WORK/index, fields separated by the unit
+# separator (a non-whitespace delimiter, so an empty label stays a field):
+#   <label> US <body file> US <source file>
+SEP=$'\037'
 : > "$WORK/index"
 n=0
 
@@ -88,23 +312,42 @@ for f in "${files[@]}"; do
   [ -f "$f" ] || { echo "FAIL: no such file: $f" >&2; exit 2; }
   case "$f" in
     *.md|*.markdown)
-      # Split out every ```mermaid ... ``` block.
+      # Split out every ```mermaid block; remember the heading above it. Other
+      # fenced blocks are skipped whole, so a `# comment` inside one is never
+      # taken for a heading.
       awk -v work="$WORK" '
-        /^[[:space:]]*```mermaid[[:space:]]*$/ { inblk=1; blk++; next }
-        /^[[:space:]]*```[[:space:]]*$/        { if (inblk) { inblk=0 } ; next }
-        inblk { print > (work "/md-" blk ".mmd") }
+        /^[[:space:]]*```/ {
+          if (inblk)   { inblk = 0; next }
+          if (infence) { infence = 0; next }
+          if ($0 ~ /^[[:space:]]*```mermaid[[:space:]]*$/) {
+            inblk = 1; blk++
+            print heading > (work "/md-" blk ".label")
+            next
+          }
+          infence = 1; next
+        }
+        inblk { print > (work "/md-" blk ".mmd"); next }
+        !infence && /^[[:space:]]*#+[[:space:]]/ {
+          heading = $0
+          sub(/^[[:space:]]*#+[[:space:]]+/, "", heading)
+          sub(/[[:space:]]+#+[[:space:]]*$/, "", heading)
+        }
       ' "$f"
       for blk in "$WORK"/md-*.mmd; do
         [ -e "$blk" ] || continue
+        id="${blk##*/md-}"; id="${id%.mmd}"
+        label=""
+        [ -f "$WORK/md-$id.label" ] && label=$(cat "$WORK/md-$id.label")
         n=$((n + 1))
         mv "$blk" "$WORK/d-$n.mmd"
-        printf '%s\t%s\n' "$f" "$WORK/d-$n.mmd" >> "$WORK/index"
+        rm -f "$WORK/md-$id.label"
+        printf '%s%s%s%s%s\n' "$label" "$SEP" "$WORK/d-$n.mmd" "$SEP" "$f" >> "$WORK/index"
       done
       ;;
     *)
       n=$((n + 1))
       cp "$f" "$WORK/d-$n.mmd"
-      printf '%s\t%s\n' "$f" "$WORK/d-$n.mmd" >> "$WORK/index"
+      printf '%s%s%s%s%s\n' "" "$SEP" "$WORK/d-$n.mmd" "$SEP" "$f" >> "$WORK/index"
       ;;
   esac
 done
@@ -124,6 +367,11 @@ if [ "$lib_mode" = "shared" ]; then
   cp "$VENDOR_LIB" "$shared_lib_path"
 fi
 
+# The source label of the topbar: the file name when there is one source,
+# "<first> + N more" otherwise.
+src_label="${files[0]}"
+[ "${#files[@]}" -le 1 ] || src_label="${files[0]} + $(( ${#files[@]} - 1 )) more"
+
 {
 cat <<'HEAD'
 <!doctype html>
@@ -136,83 +384,85 @@ HEAD
 # the design gate's job and is mtime-based since meta-0004; this page carries
 # no hash of its own.
 for f in "${files[@]}"; do
-  printf '<meta name="rendered-from" content="%s">\n' \
-    "$(printf '%s' "$f" | html_escape)"
+  printf '<meta name="rendered-from" content="%s">\n' "$(esc "$f")"
 done
-printf '<title>%s</title>\n' "$(printf '%s' "$title" | html_escape)"
+printf '<title>%s</title>\n' "$(esc "$title")"
+printf '<style>\n'
+look_css
+printf '</style>\n'
 cat <<'STYLE'
-<style>
-  :root {
-    --bg: #ffffff; --fg: #1a1a1a; --muted: #666; --card: #fafafa;
-    --border: #e0e0e0;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#151719; --fg:#e8e8e8; --muted:#9aa0a6; --card:#1e2124; --border:#31363b; }
-  }
-  :root[data-theme="dark"]  { --bg:#151719; --fg:#e8e8e8; --muted:#9aa0a6; --card:#1e2124; --border:#31363b; }
-  :root[data-theme="light"] { --bg:#ffffff; --fg:#1a1a1a; --muted:#666; --card:#fafafa; --border:#e0e0e0; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 2rem 1.25rem 4rem; background: var(--bg); color: var(--fg);
-    font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-  .wrap { max-width: 1100px; margin: 0 auto; }
-  header { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap;
-           border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 2rem; }
-  h1 { font-size: 1.4rem; margin: 0; font-weight: 600; }
-  .meta { color: var(--muted); font-size: .85rem; }
-  .toggle { margin-left: auto; background: var(--card); color: var(--fg); border: 1px solid var(--border);
-            border-radius: 6px; padding: .35rem .7rem; cursor: pointer; font-size: .8rem; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-          padding: 1.25rem; margin-bottom: 1.75rem; }
-  .card h2 { font-size: .95rem; margin: 0 0 .25rem; font-weight: 600; font-family: ui-monospace, monospace; }
-  .sources { color: var(--muted); font-size: .8rem; margin: 0 0 1rem; font-family: ui-monospace, monospace; }
-  .diagram { overflow-x: auto; }
-  .mermaid { display: flex; justify-content: center; min-width: min-content; }
-  /* Until mermaid replaces it, the source stays hidden — seeing raw code would
-     be indistinguishable from a broken render. */
-  .mermaid:not([data-rendered]) { display: none; }
-  .banner { display: none; background: #fdf0ed; border: 1px solid #e6b0a5; color: #8c2f16;
-            border-radius: 8px; padding: .9rem 1.1rem; margin-bottom: 1.5rem; font-size: .9rem; }
-  .banner code { font-family: ui-monospace, monospace; }
-  .err { color: #c0392b; font-family: ui-monospace, monospace; font-size: .85rem; white-space: pre-wrap; }
-  .raw { font-family: ui-monospace, monospace; font-size: .8rem; white-space: pre-wrap;
-         color: var(--muted); margin: 0; }
-  footer { color: var(--muted); font-size: .8rem; border-top: 1px solid var(--border); padding-top: 1rem; }
-</style>
 </head>
 <body>
-<div class="wrap">
-<header>
 STYLE
-printf '  <h1>%s</h1>\n' "$(printf '%s' "$title" | html_escape)"
-printf '  <span class="meta">%s diagram(s) · generated %s</span>\n' "$n" "$(date -u '+%Y-%m-%d %H:%M UTC')"
-cat <<'HDR2'
-  <button class="toggle" id="themeToggle" type="button">Toggle theme</button>
-</header>
+
+# --- topbar: source label, one jump link per diagram, theme toggle ---
+printf '<div class="topbar"><div class="topbar-inner">\n'
+printf '  <span class="src" title="%s">%s</span>\n' "$(esc "${files[*]}")" "$(esc "$src_label")"
+printf '  <nav class="nav">'
+i=0
+while IFS="$SEP" read -r label body src; do
+  i=$((i + 1))
+  shown="$label"
+  [ -n "$shown" ] || shown=$(basename "$src")
+  printf '<a href="#d%s">%s</a>' "$i" "$(esc "$shown")"
+done < "$WORK/index"
+printf '</nav>\n  <button class="toggle" id="themeToggle" type="button">Theme</button>\n'
+printf '</div></div>\n<div class="wrap">\n'
+
+# --- hero ---
+printf '<header class="hero">\n'
+[ -z "$eyebrow" ] || printf '  <p class="eyebrow">%s</p>\n' "$(esc "$eyebrow")"
+printf '  <h1>%s</h1>\n' "$(esc "$title")"
+[ -z "$status" ] || printf '  <span class="pill">%s</span>\n' "$(esc "$status")"
+if [ "${#metas[@]}" -gt 0 ]; then
+  printf '  <dl class="meta">\n'
+  for m in "${metas[@]}"; do
+    case "$m" in
+      *=*) printf '    <div><dt>%s</dt><dd>%s</dd></div>\n' "$(esc "${m%%=*}")" "$(esc "${m#*=}")" ;;
+      *)   printf '    <div><dt>%s</dt><dd></dd></div>\n' "$(esc "$m")" ;;
+    esac
+  done
+  printf '  </dl>\n'
+fi
+printf '</header>\n'
+
+cat <<'BANNER'
 <div class="banner" id="banner">
-  <strong>Mermaid could not be loaded</strong> — the diagram sources are shown below as text.
+  <strong>Mermaid could not be loaded</strong> — the diagram sources are shown as text.
   Re-render without <code>--cdn</code> to embed the library in the page.
 </div>
-HDR2
+BANNER
 
-while IFS=$'\t' read -r label body; do
-  sources=$(grep -m1 '^%%[[:space:]]*sources:' "$body" 2>/dev/null || true)
-  printf '<section class="card">\n'
-  printf '  <h2>%s</h2>\n' "$(printf '%s' "$label" | html_escape)"
-  if [ -n "$sources" ]; then
-    printf '  <p class="sources">%s</p>\n' "$(printf '%s' "$sources" | html_escape)"
+# --- one card per diagram ---
+i=0
+while IFS="$SEP" read -r label body src; do
+  i=$((i + 1))
+  shown="$label"
+  [ -n "$shown" ] || shown=$(basename "$src")
+  sources=$(grep -m1 -E '^%%[[:space:]]*sources:' "$body" 2>/dev/null || true)
+  caption=$(grep -m1 -E '^%%[[:space:]]*caption:' "$body" 2>/dev/null || true)
+  printf '<section class="diagram-card" id="d%s">\n' "$i"
+  printf '  <h2>%s</h2>\n' "$(esc "$shown")"
+  [ -z "$label" ] || printf '  <p class="from">%s</p>\n' "$(esc "$src")"
+  if [ -n "$caption" ]; then
+    caption="${caption#%%}"; caption="${caption#"${caption%%[![:space:]]*}"}"; caption="${caption#caption:}"
+    caption="${caption#"${caption%%[![:space:]]*}"}"
+    printf '  <p class="caption">%s</p>\n' "$(esc "$caption")"
   fi
-  printf '  <div class="diagram"><pre class="mermaid">'
+  if [ -n "$sources" ]; then
+    sources="${sources#%%}"; sources="${sources#"${sources%%[![:space:]]*}"}"
+    printf '  <p class="sources">%s</p>\n' "$(esc "$sources")"
+  fi
+  printf '  <div class="diagram-scroll"><pre class="mermaid">'
   html_escape < "$body"
   printf '</pre></div>\n</section>\n'
 done < "$WORK/index"
 
-cat <<'TAIL'
-<footer>Rendered with Mermaid. Review the design, then approve it in conversation —
-the agent records <code>approved_by: user</code> in the iteration file.</footer>
-</div>
-TAIL
+printf '<footer>Rendered %s from:<ul>\n' "$(date -u '+%Y-%m-%d %H:%M UTC')"
+for f in "${files[@]}"; do
+  printf '  <li>%s</li>\n' "$(esc "$f")"
+done
+printf '</ul>Review the design, then approve it in conversation — the agent records <code>approved_by: user</code> in the iteration file.</footer>\n</div>\n'
 
 # --- the library ---
 case "$lib_mode" in
@@ -230,9 +480,9 @@ case "$lib_mode" in
     ;;
 esac
 
-cat <<'TAIL2'
-<script>
-  (function () {
+printf '<script>\n(function () {\n'
+look_js
+cat <<'TAIL'
     var root = document.documentElement;
     var stored = null;
     try { stored = localStorage.getItem("mmd-theme"); } catch (e) {}
@@ -251,29 +501,24 @@ cat <<'TAIL2'
       });
     }
 
+    function fail(el, e) {
+      el.setAttribute("data-rendered", "error");
+      el.innerHTML = '<div class="err"></div>';
+      el.firstChild.textContent = "Mermaid parse error: " + (e && e.message ? e.message : e);
+    }
+
     function render() {
       root.dataset.theme = dark ? "dark" : "light";
-      window.mermaid.initialize({
-        startOnLoad: false,
-        theme: dark ? "dark" : "default",
-        securityLevel: "strict"
-      });
+      window.mermaid.initialize(config());
       nodes.forEach(function (el, i) {
         var id = "mmd-" + i + "-" + Date.now();
         try {
-          var r = window.mermaid.render(id, sources[i]);
-          Promise.resolve(r).then(function (res) {
+          Promise.resolve(window.mermaid.render(id, sources[i])).then(function (res) {
             el.innerHTML = res && res.svg ? res.svg : String(res);
             el.setAttribute("data-rendered", "ok");
           }).catch(function (e) { fail(el, e); });
         } catch (e) { fail(el, e); }
       });
-    }
-
-    function fail(el, e) {
-      el.setAttribute("data-rendered", "error");
-      el.innerHTML = '<div class="err"></div>';
-      el.firstChild.textContent = "Mermaid parse error: " + (e && e.message ? e.message : e);
     }
 
     document.getElementById("themeToggle").addEventListener("click", function () {
@@ -282,21 +527,67 @@ cat <<'TAIL2'
       if (window.mermaid) { render(); }
     });
 
+    // Highlight the jump link of the card in view.
+    var links = Array.prototype.slice.call(document.querySelectorAll(".nav a"));
+    if ("IntersectionObserver" in window && links.length > 1) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) { return; }
+          links.forEach(function (a) {
+            a.classList.toggle("active", a.getAttribute("href") === "#" + en.target.id);
+          });
+        });
+      }, { rootMargin: "-20% 0px -70% 0px" });
+      document.querySelectorAll(".diagram-card").forEach(function (c) { io.observe(c); });
+    }
+
     if (window.mermaid) { render(); } else { showBanner(); }
   })();
 </script>
 </body>
 </html>
-TAIL2
+TAIL
 } > "$out"
 
 size=$(du -h "$out" | awk '{print $1}')
 echo "rendered $n diagram(s) -> $out ($size, lib: $lib_mode)"
 
-if [ "$open_after" -eq 1 ]; then
+# A path in the terminal is not "shown": say where to look, and with --open do
+# the looking. Several launchers because Git Bash, WSL and desktop Linux each
+# have a different one; whichever works first wins.
+abs_out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) page_url="file:///$(cygpath -m "$abs_out")" ;;
+  *)                    page_url="file://$abs_out" ;;
+esac
+echo "open: $page_url"
+
+open_page() {
   case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) start "" "$(cygpath -w "$out")" 2>/dev/null || true ;;
-    Darwin)               open "$out" ;;
-    *)                    xdg-open "$out" >/dev/null 2>&1 || true ;;
+    MINGW*|MSYS*|CYGWIN*)
+      local win
+      win="$(cygpath -w "$abs_out")"
+      start "" "$win" 2>/dev/null \
+        || cmd.exe /c start "" "$win" 2>/dev/null \
+        || powershell.exe -NoProfile -Command "Start-Process -LiteralPath '$win'" 2>/dev/null
+      ;;
+    Darwin)
+      open "$abs_out"
+      ;;
+    *)
+      if grep -qi microsoft /proc/version 2>/dev/null && command -v wslpath >/dev/null 2>&1; then
+        local winpath
+        winpath="$(wslpath -w "$abs_out")"
+        explorer.exe "$winpath" 2>/dev/null || cmd.exe /c start "" "$winpath" 2>/dev/null || true
+      elif command -v xdg-open >/dev/null 2>&1; then
+        xdg-open "$abs_out" >/dev/null 2>&1
+      else
+        return 1
+      fi
+      ;;
   esac
+}
+
+if [ "$open_after" -eq 1 ]; then
+  open_page || echo "WARN: could not open a browser — open the page yourself: $page_url" >&2
 fi

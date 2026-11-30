@@ -50,7 +50,7 @@ done
 
 # The renderer travels with the project (meta-0011): the same command for
 # every agent, no skill directory involved.
-RENDER_CMD="bash $DEPS_DIR/render.sh --shared-lib -o $ITER_HTML --title '$iter Design' $ITER_MD"
+RENDER_CMD="bash $DEPS_DIR/render.sh --shared-lib --open -o $ITER_HTML --title '$iter Design' --eyebrow 'Design review · $iter' $ITER_MD"
 
 [ -f "$ITER_HTML" ] || fail "missing rendered $ITER_HTML — run: $RENDER_CMD"
 

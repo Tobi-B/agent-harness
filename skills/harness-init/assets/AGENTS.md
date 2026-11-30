@@ -212,14 +212,19 @@ In `model` and `design`, render the Mermaid diagrams to a page the user can
 look at:
 
 ```bash
-bash harness/deps/render.sh --shared-lib -o <out>.html --title "<title>" <sources>
+bash harness/deps/render.sh --shared-lib --open -o <out>.html \
+  --title "<title>" --eyebrow "Design review · ITER-NN" --status Draft <sources>
 ```
 
 The renderer travels with the project, so the command is the same for every
 agent; its Mermaid library is one of the pinned tools (see "Tools").
 
-Then show it (`SendUserFile` with `display: "render"`). Until a design is
-approved, the `design` gate requires a rendered HTML that is not older than
+`--open` opens the page in the user's default browser and prints its `file://`
+URL; if it cannot open one it says so, and you give the user that URL. A path
+in the terminal is not "showing" it. Where you can send files (`SendUserFile`
+with `display: "render"` in Claude Code), send it too. A diagram can carry
+`%% caption: <one sentence>` and `%% sources: <ids>` lines; both appear on its
+card. Until a design is approved, the `design` gate requires a rendered HTML that is not older than
 the markdown, so re-render after editing. Never ask for design approval
 without showing the diagram.
 

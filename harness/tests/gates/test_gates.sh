@@ -1240,6 +1240,61 @@ mkdir -p "$RT/vendor"
 printf '/* lib */\n' > "$RT/vendor/mermaid.min.js"
 t "…and renders once setup.sh has put the library there" \
   bash "$RT/render.sh" --shared-lib -o "$RT/out.html" "$RT/x.mmd"
+
+# The page itself: the look is defined once, in render.sh (SKILL.md, "The look").
+cat > "$RT/review.md" <<'EOF'
+# Review
+
+## Pipeline
+
+```mermaid
+%% sources: US-003, ADR-0001
+%% caption: Text goes in, links come out.
+flowchart LR
+  a --> b
+```
+
+```bash
+# not a heading
+echo hi
+```
+
+## Second
+
+```mermaid
+sequenceDiagram
+  A->>B: x
+```
+EOF
+bash "$RT/render.sh" --shared-lib -o "$RT/page.html" --title "ITER-03 Design" \
+  --eyebrow "Design review · ITER-03" --status Draft --meta "Stories=US-003" \
+  --meta "ADRs=ADR-0001" "$RT/review.md" "$RT/x.mmd" >/dev/null
+page_has() { grep -q -- "$1" "$RT/page.html"; }
+t "the page has one card per diagram, md fences and mmd files alike" \
+  test "$(grep -c 'class="diagram-card"' "$RT/page.html")" = "3"
+t "…labelled by the heading above the fence" page_has '<h2>Pipeline</h2>'
+t "…a # comment inside another fence is no heading" \
+  test "$(grep -c '<h2>' "$RT/page.html")" = "3"
+t "…a mmd file is labelled by its name" page_has '<h2>x.mmd</h2>'
+t "…%% caption and %% sources appear on the card" \
+  bash -c "grep -q 'class=\"caption\">Text goes in, links come out.' '$RT/page.html' && grep -q 'class=\"sources\">sources: US-003, ADR-0001' '$RT/page.html'"
+t "the topbar has a jump link per diagram" \
+  test "$(grep -o '<a href="#d[0-9]*">' "$RT/page.html" | wc -l | tr -d ' ')" = "3"
+t "the hero carries eyebrow, status pill and metadata" \
+  bash -c "grep -q 'class=\"eyebrow\">Design review · ITER-03' '$RT/page.html' && grep -q 'class=\"pill\">Draft' '$RT/page.html' && grep -q '<dt>Stories</dt><dd>US-003</dd>' '$RT/page.html'"
+t "no eyebrow, pill or grid when none was given" \
+  bash -c "bash '$RT/render.sh' -o '$RT/bare.html' '$RT/x.mmd' >/dev/null && ! grep -q 'class=\"eyebrow\"\|class=\"pill\"\|class=\"meta\"' '$RT/bare.html'"
+t "nothing is fetched from a web-font host" bash -c "! grep -q 'fonts.googleapis' '$RT/page.html'"
+t "the diagrams are drawn from the page's own tokens" bash -c "grep -q 'primaryColor: token(\"--node\")' '$RT/page.html'"
+t "…with a font Mermaid can put into a style attribute (no double quotes)" \
+  page_has "replace(/\"/g, \"'\")"
+t "--print-look css prints the tokens" \
+  bash -c "bash '$RT/render.sh' --print-look css | grep -q -- '--accent: #0f6e8c'"
+t "--print-look js prints the Mermaid configuration" \
+  bash -c "bash '$RT/render.sh' --print-look js | grep -q 'themeVariables'"
+t_msg "--print-look takes css or js" "takes css or js" bash "$RT/render.sh" --print-look html
+t_out "the render prints where to look" "open: file://" \
+  bash "$RT/render.sh" -o "$RT/again.html" "$RT/x.mmd"
 rm -rf "$RT"
 
 # -----------------------------------------------------------------------------

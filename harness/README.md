@@ -177,9 +177,14 @@ harness — see `tools/sync-skill.sh` in the source repo.
 ## Rendering diagrams
 
 ```bash
-bash deps/render.sh --shared-lib \
-  -o docs/iterations/ITER-01.html --title "ITER-01 Design" docs/iterations/ITER-01.md
+bash deps/render.sh --shared-lib --open \
+  -o docs/iterations/ITER-01.html --title "ITER-01 Design" \
+  --eyebrow "Design review · ITER-01" --status Draft docs/iterations/ITER-01.md
 ```
+
+`--open` opens the page in your default browser and prints its `file://` URL.
+The look (page, tokens, diagram colours) is defined in the `mermaid-render`
+skill's "The look".
 
 The renderer travels with the project (a copy of the `mermaid-render` skill's
 script), so every agent runs the same command.
