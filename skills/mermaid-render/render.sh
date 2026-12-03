@@ -553,8 +553,10 @@ size=$(du -h "$out" | awk '{print $1}')
 echo "rendered $n diagram(s) -> $out ($size, lib: $lib_mode)"
 
 # A path in the terminal is not "shown": say where to look, and with --open do
-# the looking. Several launchers because Git Bash, WSL and desktop Linux each
-# have a different one; whichever works first wins.
+# the looking. Windows goes through PowerShell's Start-Process: Git Bash's own
+# `start` (and `cmd /c start "" FILE` from bash) loses the empty title argument
+# on the way to cmd, which then takes the quoted path for a window title, opens
+# nothing — and still reports success.
 abs_out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) page_url="file:///$(cygpath -m "$abs_out")" ;;
@@ -562,23 +564,23 @@ case "$(uname -s)" in
 esac
 echo "open: $page_url"
 
+# PowerShell single-quoted string: a ' inside the path is doubled.
+ps_open() {
+  local p="${1//\'/\'\'}"
+  powershell.exe -NoProfile -NonInteractive -Command "Start-Process -FilePath '$p'" 2>/dev/null
+}
+
 open_page() {
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-      local win
-      win="$(cygpath -w "$abs_out")"
-      start "" "$win" 2>/dev/null \
-        || cmd.exe /c start "" "$win" 2>/dev/null \
-        || powershell.exe -NoProfile -Command "Start-Process -LiteralPath '$win'" 2>/dev/null
+      ps_open "$(cygpath -w "$abs_out")"
       ;;
     Darwin)
       open "$abs_out"
       ;;
     *)
       if grep -qi microsoft /proc/version 2>/dev/null && command -v wslpath >/dev/null 2>&1; then
-        local winpath
-        winpath="$(wslpath -w "$abs_out")"
-        explorer.exe "$winpath" 2>/dev/null || cmd.exe /c start "" "$winpath" 2>/dev/null || true
+        ps_open "$(wslpath -w "$abs_out")"
       elif command -v xdg-open >/dev/null 2>&1; then
         xdg-open "$abs_out" >/dev/null 2>&1
       else
