@@ -17,8 +17,9 @@ run by hand or in a loop (`/loop /harness`). Do this now:
 2. **Do exactly that action.**
    - `work` — one unit of work on what the gate reports missing
      (`harness/dor_dod.yaml` lists the phase's criteria), then commit. Draft
-     phases: interview → draft → render (Mermaid via the `mermaid-render`
-     skill) → show it → ask for approval. In `implement`, one unit is one
+     phases: interview → draft → render (Mermaid via
+     `harness/deps/render.sh --open`, which opens it in the user's browser) →
+     show it → ask for approval. In `implement`, one unit is one
      story — give each story a fresh subagent where the tool has them; a
      subagent never writes an approval marker and never runs `advance.sh`.
      `unattended: no` means: fine in conversation with the user, but in a
