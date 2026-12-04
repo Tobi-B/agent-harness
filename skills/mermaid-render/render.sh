@@ -196,7 +196,11 @@ look_js() {
         securityLevel: "strict",
         theme: "base",
         fontFamily: diagramFont(),
-        flowchart: { curve: "basis", padding: 14, htmlLabels: true },
+        // SVG text, not HTML labels: an HTML label is measured once and then laid
+        // out by the host page's CSS, which in a hosted Artifact clipped it
+        // ("exists / ar"). SVG text is measured where it is drawn.
+        htmlLabels: false,
+        flowchart: { curve: "basis", padding: 14, htmlLabels: false },
         sequence: { mirrorActors: false, actorMargin: 60 },
         themeVariables: {
           darkMode: dark,
@@ -486,8 +490,12 @@ cat <<'TAIL'
     var root = document.documentElement;
     var stored = null;
     try { stored = localStorage.getItem("mmd-theme"); } catch (e) {}
+    // The user's own choice first, then what the host set (a hosted Artifact's
+    // viewer puts data-theme on the root), then the system setting.
+    var preset = root.getAttribute("data-theme");
     var dark = stored ? stored === "dark"
-                      : window.matchMedia("(prefers-color-scheme: dark)").matches;
+             : preset ? preset === "dark"
+             : window.matchMedia("(prefers-color-scheme: dark)").matches;
 
     var nodes = Array.prototype.slice.call(document.querySelectorAll("pre.mermaid"));
     var sources = nodes.map(function (el) { return el.textContent; });
@@ -562,6 +570,11 @@ case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) page_url="file:///$(cygpath -m "$abs_out")" ;;
   *)                    page_url="file://$abs_out" ;;
 esac
+# Under WSL the browser is a Windows one: give it the //wsl.localhost/ path.
+if [ "$(uname -s)" = "Linux" ] && grep -qi microsoft /proc/version 2>/dev/null \
+   && command -v wslpath >/dev/null 2>&1; then
+  page_url="file:$(wslpath -w "$abs_out" | tr '\134' '/')"
+fi
 echo "open: $page_url"
 
 # PowerShell single-quoted string: a ' inside the path is doubled.

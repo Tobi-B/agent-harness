@@ -1295,7 +1295,28 @@ t "--print-look js prints the Mermaid configuration" \
 t_msg "--print-look takes css or js" "takes css or js" bash "$RT/render.sh" --print-look html
 t_out "the render prints where to look" "open: file://" \
   bash "$RT/render.sh" -o "$RT/again.html" "$RT/x.mmd"
-rm -rf "$RT"
+
+# --open, per platform: stand-ins for uname and the launchers record what the
+# script calls. (Windows and WSL go through PowerShell's Start-Process; that
+# was checked by hand, not here.)
+SHIM="$(mktemp -d)"
+shim_platform() {   # $1 = what uname says, $2 = launcher to record, or "" for none
+  rm -rf "${SHIM:?}/bin"; mkdir -p "$SHIM/bin"; rm -f "$SHIM/opened"
+  printf '#!/bin/sh\necho %s\n' "$1" > "$SHIM/bin/uname"
+  [ -z "$2" ] || printf '#!/bin/sh\necho "$@" > "%s/opened"\n' "$SHIM" > "$SHIM/bin/$2"
+  chmod +x "$SHIM/bin/"*
+}
+shim_platform Darwin open
+PATH="$SHIM/bin:$PATH" bash "$RT/render.sh" --open -o "$RT/mac.html" "$RT/x.mmd" >/dev/null 2>&1
+t "--open on macOS hands the page to open" bash -c "[ -n \"\$(cat '$SHIM/opened' 2>/dev/null)\" ] && grep -q 'mac.html' '$SHIM/opened'"
+shim_platform Linux xdg-open
+PATH="$SHIM/bin:$PATH" bash "$RT/render.sh" --open -o "$RT/lin.html" "$RT/x.mmd" >/dev/null 2>&1
+t "--open on a Linux desktop hands the page to xdg-open" bash -c "grep -q 'lin.html' '$SHIM/opened'"
+shim_platform Linux ""
+printf '#!/bin/sh\nexit 3\n' > "$SHIM/bin/xdg-open"; chmod +x "$SHIM/bin/xdg-open"
+t_out "…and when no launcher works, it says so and names the page" "open the page yourself: file://" \
+  env PATH="$SHIM/bin:$PATH" bash "$RT/render.sh" --open -o "$RT/none.html" "$RT/x.mmd"
+rm -rf "$SHIM" "$RT"
 
 # -----------------------------------------------------------------------------
 

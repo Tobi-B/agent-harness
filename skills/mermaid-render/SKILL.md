@@ -2,11 +2,11 @@
 name: mermaid-render
 description: |
   Render Mermaid diagrams (.mmd files, or ```mermaid blocks inside Markdown)
-  into something a human can review. Default: publish as an Artifact (native
-  Mermaid rendering, shareable URL, works in every client including
-  remote-control views). Fallback: render.sh for a committed file or when
-  something checks for a local file on disk (e.g. the harness-init design
-  gate). Use when the user wants to *look at* diagrams before approving them:
+  into one reviewable page with a defined look — always built by render.sh.
+  Publish it as an Artifact (shareable URL, works in every client including
+  remote-control views) or keep it as a local file and open it in the browser
+  (a committed page, or when something checks for a file on disk, e.g. the
+  harness-init design gate). Use when the user wants to *look at* diagrams before approving them:
   design reviews, C4 / UML / sequence / state diagrams, architecture
   walkthroughs, or the `design` phase of a dev harness. Also use when asked to
   "render", "visualize", "preview", or "show" Mermaid diagrams, or to turn
@@ -15,16 +15,17 @@ description: |
 
 # Mermaid Render
 
-Two ways to turn Mermaid sources into something reviewable — pick by what
+One script, `render.sh`, builds the page; what differs is where it goes —
+a hosted Artifact, or a file opened in the user's browser. Pick by what
 happens to the output next.
 
 ## The look
 
-One look, whichever way the page is made. The Artifact path and `render.sh`
-produce the same page; `render.sh` is the reference implementation, and
-`render.sh --print-look css` / `--print-look js` print its exact CSS and Mermaid
-configuration, so a page written by hand copies them instead of approximating
-them. Blueprint schematic: a technical review tool, not a marketing page.
+One look, wherever the page goes, because `render.sh` builds both. It is the
+reference implementation; `render.sh --print-look css` / `--print-look js`
+print its exact CSS and Mermaid configuration for the rare page that has to
+be written by hand. Blueprint schematic: a technical review tool, not a
+marketing page.
 
 ### Page
 
@@ -94,58 +95,56 @@ a card and the diagram inside it cannot disagree:
 
 Font: the body face, size 14px; flowchart curve `basis`. **Quote the font with
 single quotes only** — Mermaid copies it into `style="…"` attributes, and a
-double quote cuts the attribute short: labels then lose their text.
+double quote cuts the attribute short: labels then lose their text. **Labels
+are SVG text** (`htmlLabels: false`): an HTML label is measured once and then
+laid out by the host page's CSS, which in a hosted Artifact clipped it.
 `securityLevel: "strict"`, `startOnLoad: false`.
 
 C4 syntax (`C4Context`, …) keeps Mermaid's own fixed blue palette and ignores
 these tokens. For the harness's C4-style overviews use `flowchart` with
 subgraphs, as the templates do.
 
-## Default: publish as an Artifact
+## Publish as an Artifact
 
-Use this whenever a human just wants to *look at* the diagram(s) now. It's the
-default because it needs no vendored library (Artifacts render `<pre
-class="mermaid">` natively), produces a real shareable/updatable URL instead
-of a file attachment, and — unlike `SendUserFile` — actually renders in
-clients that only show attachments as filenames (e.g. remote-control views).
+Use this when a human just wants to *look at* the diagrams now and the agent
+can publish artifacts: a shareable, updatable URL that renders in every client,
+remote-control views included.
 
-**Steps:**
+**Artifacts do not render Mermaid by themselves** — Mermaid source left as it
+is shows as plain text. The page has to load Mermaid itself, and the artifact
+policy allows scripts from `cdn.jsdelivr.net/npm/` pinned to an exact version.
+That is what `render.sh --cdn` writes (Mermaid 11.16.0), so the Artifact is
+simply the script's page:
 
-1. Read the input(s): `*.mmd` / `*.mermaid` (one diagram, whole file) or
-   `*.md` (every ` ```mermaid ` fence becomes one diagram, in source order —
-   grab the heading above each fence as its card label if one exists).
-2. This template already satisfies the `artifact-design` calibration for a
-   diagram-review page (a polished memo, not a landing page) — skip
-   re-deriving it. Reload `artifact-design` only if the diagrams are heading
-   into something editorial (a landing page, a pitch) instead of a straight
-   review page.
-3. Write one HTML file in "The look" above: its CSS from
-   `bash <this skill's directory>/render.sh --print-look css`, its structure as
-   listed. Each diagram goes in its own `<pre class="mermaid">` block
-   containing the **HTML-escaped** raw source — escape `&`, `<`, `>` yourself;
-   you're writing literal HTML directly, there's no script doing it for you
-   this time. The Artifact runtime draws the diagrams with its own palette; to
-   get the exact colours, load Mermaid pinned (`cdn.jsdelivr.net/npm/mermaid@11.16.0/dist/mermaid.min.js`)
-   and configure it with `render.sh --print-look js`, which expects `root`
-   (the `<html>` element) and `dark` (a boolean) to exist.
-4. Call `Artifact` with a specific title (`"<Feature> UML"`, not `"Diagram
-   Review"`), a one-line `description`, and one short generic `icon` word such
-   as `diagram` or `chart` (`favicon` is deprecated). Keep the icon stable
-   across re-renders of the same review, and omit it on a redeploy so the
-   artifact keeps the one it has.
-5. Hand the user the URL directly in your reply. Don't also send the file via
-   `SendUserFile` — the artifact URL is the deliverable, a duplicate file
-   attachment is noise.
+1. Render with `--cdn` (no inline 3.5 MB library, no `mermaid.min.js` beside
+   it) into a working folder, with a real title and the context you have:
+
+   ```bash
+   bash <this skill's directory>/render.sh --cdn -o <work>/index.html \
+     --title "<Feature> design" --eyebrow "Design review · ITER-NN" --status Draft \
+     <sources>
+   ```
+
+2. Publish that file as the artifact's `index.html` (from files where the
+   artifact tools allow it), with the same title and one short generic icon
+   word such as `diagram`. On a re-render, republish to the same artifact and
+   keep its icon.
+3. Hand the user the URL. Don't also send the file — the URL is the
+   deliverable.
+
+The page follows the viewer's light or dark setting (`data-theme` on the root)
+until the user picks one with **Theme**. Checked in a hosted Artifact:
+flowchart, state and long multi-line labels render as in a local file.
 
 Before publishing anything to a hosted artifact, apply the same judgment as
 any other artifact: skip it (or ask first) if the diagram content is
 confidential enough that even a private, unlisted URL is unwanted — a local
 `render.sh` file never leaves the machine.
 
-## Alternative: `render.sh` (needs a real file on disk)
+## Keep it as a file (and open it)
 
-Reach for the script instead of an Artifact when the output must be a file
-with a genuine mtime — most notably the `harness-init` skill's `design` gate
+Keep the page as a file instead of publishing it when the output must be a
+file with a genuine mtime — most notably the `harness-init` skill's `design` gate
 (`gates/design.sh`) checks `[ -f docs/iterations/<iter>.html ]` and that it
 isn't older than its `.md` source; a hosted Artifact URL can't satisfy a
 filesystem check like that. Also use it for a page meant to live in the repo
