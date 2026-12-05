@@ -189,6 +189,11 @@ skill's "The look".
 The renderer travels with the project (a copy of the `mermaid-render` skill's
 script), so every agent runs the same command.
 
+A design lists its patterns under `## Patterns` (or `none — <why>`); each one
+is named in a diagram on a `%% pattern: <Name> — <why>` line, which the page
+shows on the diagram's card. The guide for choosing is
+`deps/design-patterns.md`, a copy of the `design-patterns` skill (meta-0012).
+
 The `design` gate compares file timestamps: the rendered page must not be older
 than its markdown source, so re-render after editing.
 

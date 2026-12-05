@@ -143,5 +143,10 @@ acceptance runner at `$HARNESS_DUE_FEATURES`. The rules are in the project's
   project's copy of the `mermaid-render` skill's script) and show the user the
   page before asking for approval. A design gate that was approved
   without anyone looking at the diagram defeats the purpose.
+- A design names its patterns in `## Patterns` — which, where, why, the
+  simpler option rejected — or `none — <why>`, chosen with
+  `harness/deps/design-patterns.md` (the project's copy of the
+  `design-patterns` skill). Each listed pattern appears on a
+  `%% pattern: <Name> — <why>` line in a diagram, shown on the rendered card.
 - If the user asks how the loop works, read `harness/workflow.yaml` and
   summarize it rather than inventing a different process.

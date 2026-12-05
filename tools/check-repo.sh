@@ -7,8 +7,9 @@
 #      needed to find the places that still described it; one of them was the
 #      footer of the page a reviewer looks at.
 #   2. Copy parity: the /harness commands this repo uses are hand-copied from
-#      harness/glue/ (init.sh refuses to install into its own source repo), and
-#      harness/deps/render.sh is a copy of the mermaid-render skill's script.
+#      harness/glue/ (init.sh refuses to install into its own source repo),
+#      harness/deps/render.sh is a copy of the mermaid-render skill's script,
+#      and harness/deps/design-patterns.md of the design-patterns skill.
 #   3. Version bookkeeping: the workflow version that is live must have an
 #      accepted, user-approved meta ADR behind it (docs/WORKFLOW_CHANGES.md:
 #      ADR, approval, THEN version bump).
@@ -59,6 +60,14 @@ check_pair harness/glue/shellcheckrc                .shellcheckrc
 # The renderer travels with every project (meta-0011); the skill's copy is the
 # source.
 check_pair skills/mermaid-render/render.sh          harness/deps/render.sh
+# So does the pattern guide the design phase reads (meta-0012) — and it stays
+# small: every design tick loads it into a fresh context.
+check_pair skills/design-patterns/SKILL.md          harness/deps/design-patterns.md
+PATTERN_GUIDE_MAX_BYTES=10240
+if [ -f skills/design-patterns/SKILL.md ]; then
+  size=$(wc -c < skills/design-patterns/SKILL.md | tr -d ' ')
+  [ "$size" -le "$PATTERN_GUIDE_MAX_BYTES" ]     || bad "skills/design-patterns/SKILL.md is $size bytes — keep it at most $PATTERN_GUIDE_MAX_BYTES (meta-0012: it is loaded on every design)"
+fi
 
 # --- 3. version bookkeeping ----------------------------------------------------
 frontmatter_field() {

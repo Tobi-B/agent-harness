@@ -1,8 +1,8 @@
 ---
 id: meta-0012
-status: proposed
+status: accepted
 date: 2026-12-05
-approved_by:
+approved_by: user (2026-12-05, in chat)
 references:
   - meta-0010-pilot-findings.md
   - meta-0011-tools-travel-with-the-project.md
@@ -11,8 +11,8 @@ references:
 # meta-0012 Design patterns: named, justified, and visible in the diagrams
 
 Meta ADR (workflow change, exempt from the project ADR hardcap — see
-`WORKFLOW_CHANGES.md`). **Proposed** — nothing in `workflow.yaml`, `gates/` or
-`templates/` changes before the user approves it.
+`WORKFLOW_CHANGES.md`). **Accepted** — approved by the user on 2026-12-05
+before any change to `workflow.yaml`, `gates/` or `templates/` was made.
 
 ## Context and Problem Statement
 

@@ -34,13 +34,41 @@ section_body() {
   ' "$1" | tr '
 ' ' ' | sed 's/<!--[^>]*-->//g' | tr -d '[:space:]'
 }
-for section in "## Interfaces" "## NFR impact"; do
+for section in "## Interfaces" "## NFR impact" "## Patterns"; do
   grep -qxF "$section" "$ITER_MD" || fail "$ITER_MD missing section: $section"
   [ -n "$(section_body "$ITER_MD" "$section")" ]     || fail "$ITER_MD has an empty '$section' section — name what it covers, or write 'none'"
 done
 
 grep -q '^[[:space:]]*```mermaid' "$ITER_MD" \
   || fail "$ITER_MD has no \`\`\`mermaid diagram — the design must be visual"
+
+# meta-0012: every pattern the design lists is named in a diagram, so the page
+# the user approves shows it. Patterns are the first cell of the table rows
+# under '## Patterns' (header and separator skipped); 'none — why' lists none.
+mapfile -t patterns < <(awk '
+  { sub(/\r$/, "") }
+  $0 == "## Patterns" { on = 1; next }
+  on && /^## / { exit }
+  on && /^[[:space:]]*\|/ {
+    split($0, c, "|"); cell = c[2]
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", cell); gsub(/[*`]/, "", cell)
+    if (cell == "" || cell ~ /^:?-+:?$/ || tolower(cell) == "pattern") next
+    print cell
+  }
+' "$ITER_MD")
+# The template's bare table header is not an answer: without a pattern row
+# the section must say 'none' (and why).
+patterns_body=$(section_body "$ITER_MD" "## Patterns")
+if [ "${#patterns[@]}" -eq 0 ] && [[ "${patterns_body,,}" != *none* ]]; then
+  fail "$ITER_MD lists no pattern under '## Patterns' — add a row per pattern, or write 'none — <why>'"
+fi
+pattern_lines=$(grep -E '^[[:space:]]*%%[[:space:]]*pattern:' "$ITER_MD" || true)
+# Case-insensitive substring match in bash itself: Git Bash's `grep -iF`
+# aborts on multibyte text such as the em dash these lines carry.
+for p in "${patterns[@]}"; do
+  [[ "${pattern_lines,,}" == *"${p,,}"* ]] \
+    || fail "$ITER_MD lists pattern '$p' under '## Patterns' but no diagram names it — add '%% pattern: $p — <why>' to the diagram that shows it"
+done
 
 # Stories named in the plan for this iteration must be referenced by the design.
 mapfile -t stories < <(plan_iteration_field "$iter" "stories[]")

@@ -18,8 +18,9 @@
 #   --open         open the page in the default browser afterwards
 #   --print-look css|js   print the page's CSS, or its Mermaid configuration, and exit —
 #                  the exact look, for a page built by hand (a hosted Artifact)
-# A diagram may carry `%% sources: ...` and `%% caption: one sentence ...` lines;
-# both are shown on its card.
+# A diagram may carry `%% sources: ...`, `%% caption: one sentence ...` and
+# `%% pattern: <Name> — <why>` lines (one per pattern, meta-0012); all are
+# shown on its card.
 #
 # Library modes (default: self-contained):
 #   default        inline the vendored mermaid build — works offline, from
@@ -154,6 +155,9 @@ look_css() {
   .diagram-card .from { margin: .2rem 0 0; font: 500 .74rem var(--mono); color: var(--text-muted); }
   .diagram-card .caption { margin: .6rem 0 0; color: var(--text); max-width: 78ch; }
   .diagram-card .sources { margin: .5rem 0 0; font: 500 .74rem var(--mono); color: var(--text-muted); }
+  .diagram-card .patterns { margin: .55rem 0 0; padding: 0; list-style: none; display: grid; gap: .25rem; }
+  .diagram-card .patterns li { color: var(--text); max-width: 78ch; }
+  .diagram-card .patterns b { font: 600 .74rem var(--mono); color: var(--accent); margin-right: .45rem; }
   .diagram-scroll { margin-top: 1.1rem; padding: 1rem; overflow-x: auto; background: var(--bg);
                     border: 1px solid var(--border); border-radius: 8px; }
   .mermaid { display: flex; justify-content: center; min-width: min-content; }
@@ -452,6 +456,23 @@ while IFS="$SEP" read -r label body src; do
     caption="${caption#%%}"; caption="${caption#"${caption%%[![:space:]]*}"}"; caption="${caption#caption:}"
     caption="${caption#"${caption%%[![:space:]]*}"}"
     printf '  <p class="caption">%s</p>\n' "$(esc "$caption")"
+  fi
+  # meta-0012: one `%% pattern: <Name> — <why>` line per pattern; the name
+  # becomes a tag, the rest the reason.
+  patterns=$(grep -E '^%%[[:space:]]*pattern:' "$body" 2>/dev/null || true)
+  if [ -n "$patterns" ]; then
+    printf '  <ul class="patterns">\n'
+    while IFS= read -r pl; do
+      pl="${pl#%%}"; pl="${pl#"${pl%%[![:space:]]*}"}"; pl="${pl#pattern:}"
+      pl="${pl#"${pl%%[![:space:]]*}"}"
+      pname="$pl"; pwhy=""
+      case "$pl" in
+        *" — "*) pname="${pl%%" — "*}"; pwhy="${pl#*" — "}" ;;
+        *" - "*) pname="${pl%%" - "*}"; pwhy="${pl#*" - "}" ;;
+      esac
+      printf '    <li><b>pattern · %s</b>%s</li>\n' "$(esc "$pname")" "$(esc "$pwhy")"
+    done <<<"$patterns"
+    printf '  </ul>\n'
   fi
   if [ -n "$sources" ]; then
     sources="${sources#%%}"; sources="${sources#"${sources%%[![:space:]]*}"}"

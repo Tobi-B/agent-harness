@@ -89,7 +89,7 @@ fi
 # vendor/) does not — each machine fetches and checks its own. Nothing is
 # downloaded here.
 mkdir -p "$target/harness/deps"
-for f in setup.sh deps.lock render.sh; do
+for f in setup.sh deps.lock render.sh design-patterns.md; do
   [ -f "$SRC_ROOT/deps/$f" ] || { echo "FAIL: $SRC_ROOT/deps/$f is missing — the gates cannot run without it" >&2; exit 1; }
   cp "$SRC_ROOT/deps/$f" "$target/harness/deps/"
 done
