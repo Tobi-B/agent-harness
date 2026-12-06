@@ -164,6 +164,15 @@ module boundary) and `## NFR impact` (which PRD NFRs it touches and how they are
 measured here); write `none` if there is nothing. The `design` gate fails
 while either is missing or empty.
 
+And it carries `## Patterns`: one row per design pattern — which, where, why
+(what varies now, in these stories) and which simpler option was rejected —
+or `none — <why>`. Choose with `harness/deps/design-patterns.md`; the default
+is no pattern. Every pattern in the table is named in a diagram on a
+`%% pattern: <Name> — <why>` line, and in class diagrams its participants
+carry their role as a stereotype (`<<Strategy>>`, `<<Context>>`). The
+`design` gate fails while the section is empty or a listed pattern is on no
+`%% pattern:` line.
+
 In the iteration file, everything above `## Verification` is the approved
 design; `## Verification` and `## Notes` are yours to fill.
 
@@ -223,8 +232,8 @@ agent; its Mermaid library is one of the pinned tools (see "Tools").
 URL; if it cannot open one it says so, and you give the user that URL. A path
 in the terminal is not "showing" it. Where you can send files (`SendUserFile`
 with `display: "render"` in Claude Code), send it too. A diagram can carry
-`%% caption: <one sentence>` and `%% sources: <ids>` lines; both appear on its
-card. Until a design is approved, the `design` gate requires a rendered HTML that is not older than
+`%% caption: <one sentence>`, `%% sources: <ids>` and `%% pattern: <Name> —
+<why>` lines; all appear on its card. Until a design is approved, the `design` gate requires a rendered HTML that is not older than
 the markdown, so re-render after editing. Never ask for design approval
 without showing the diagram.
 

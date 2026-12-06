@@ -14,8 +14,8 @@
 #
 # OpenCode also reads ~/.claude/skills, so the default install already works
 # there; --target opencode puts the copy in OpenCode's own directory. A
-# scaffolded project needs neither skill to run: it carries its own renderer
-# and tools in harness/deps/ (meta-0011).
+# scaffolded project needs none of the skills to run: it carries its own
+# renderer, pattern guide and tools in harness/deps/ (meta-0011, meta-0012).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -95,4 +95,5 @@ cat <<EOF
 Available now in any project:
   /harness-init    scaffold the harness into a project
   mermaid-render   render .mmd / markdown mermaid blocks to a review page
+  design-patterns  pick a pattern (or none), justify it, mark it in the diagrams
 EOF

@@ -44,7 +44,9 @@ A single column, `max-width: 1180px`, centred, 1rem side gutters.
    radius, soft shadow). Inside: the **label** (the heading above the fence in a
    `.md`, else the file name, monospace 600), the **caption** (one sentence on
    what the diagram shows — `%% caption: …` in the `.mmd`; write it, don't skip
-   it), the **sources** line (`%% sources: …`, small, monospace, muted), then the
+   it), one **pattern** tag per `%% pattern: <Name> — <why>` line (the name in
+   monospace `--accent`, the reason beside it), the **sources** line
+   (`%% sources: …`, small, monospace, muted), then the
    diagram on a `--bg` panel with its own border (`.diagram-scroll`,
    horizontally scrollable, centred).
 4. **Footer** — the source files and the render time, so the page traces back
@@ -177,8 +179,9 @@ bash <this skill's directory>/render.sh -o OUT.html [--title TITLE] [--eyebrow T
 
 Inputs: `*.mmd`/`*.mermaid` (one diagram per file) and `*.md` (every fenced
 block; the heading above it is the card's label). Put
-`%% caption: one sentence on what it shows` and `%% sources: US-003, ADR-0001`
-inside a diagram and they appear on its card.
+`%% caption: one sentence on what it shows`, `%% sources: US-003, ADR-0001`
+and `%% pattern: Strategy — why` (one per pattern) inside a diagram and they
+appear on its card.
 
 **Choosing a library mode:** default (self-contained, ~3.5 MB, works
 offline/under strict CSP) for one-off reviews; `--shared-lib` when many pages

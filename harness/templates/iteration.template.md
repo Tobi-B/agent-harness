@@ -22,11 +22,12 @@ One sentence: the user-visible value this iteration delivers.
 
 ## Approach
 
-Which pattern(s), which components change, why this way and not the obvious
-alternative. Reference the ADRs that constrain the choice.
+Which components change, why this way and not the obvious alternative.
+Reference the ADRs that constrain the choice. Patterns go in `## Patterns`.
 
 ```mermaid
 %% sources: US-001, ADR-0001
+%% pattern: <Name> — <why, one line>   (one line per pattern in ## Patterns; delete if none)
 sequenceDiagram
   autonumber
   actor User
@@ -36,7 +37,19 @@ sequenceDiagram
 ```
 
 <!-- Add a class diagram, state diagram, or flowchart if the change warrants it.
-     Every ```mermaid block lands on the rendered review page. -->
+     Every ```mermaid block lands on the rendered review page. In class
+     diagrams, mark each pattern's participants with their role as a
+     stereotype: <<Strategy>>, <<Context>>, <<ConcreteStrategy>>. -->
+
+## Patterns
+
+<!-- The design gate fails while this section is empty (meta-0012). Choose
+     with harness/deps/design-patterns.md. One row per pattern; every pattern
+     named here must also appear on a '%% pattern: <Name> — <why>' line in one
+     of the diagrams above. No pattern needed: write 'none — <why>'. -->
+
+| Pattern | Where | Why (what varies, what it decouples) | Simpler option rejected |
+|---|---|---|---|
 
 ## Affected Components
 

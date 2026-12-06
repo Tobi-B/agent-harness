@@ -377,6 +377,8 @@ c
 none
 ## NFR impact
 none
+## Patterns
+none — one code path, nothing varies yet
 ## Test Strategy
 t
 ## Verification
@@ -405,6 +407,19 @@ t_msg "design fails on an empty Interfaces section" "empty '## Interfaces'" bash
 cp "$D1.keep" "$D1"
 sed -i '/^## NFR impact$/{n;s/^none$/<!-- a leftover template comment -->/}' "$D1"
 t_msg "…and one that holds only a template comment" "empty '## NFR impact'" bash "$GATES_DIR/design.sh"
+cp "$D1.keep" "$D1"
+# meta-0012: patterns named, justified, and shown in a diagram.
+sed -i '/^## Patterns$/,/^none — /d' "$D1"
+t_msg "design fails without a Patterns section" "missing section: ## Patterns" bash "$GATES_DIR/design.sh"
+cp "$D1.keep" "$D1"
+sed -i 's/^none — one code path, nothing varies yet$/| Pattern | Where | Why | Simpler option rejected |\n|---|---|---|---|/' "$D1"
+t_msg "…the template's bare table header is no answer" "lists no pattern under '## Patterns'" bash "$GATES_DIR/design.sh"
+cp "$D1.keep" "$D1"
+# shellcheck disable=SC2016 # the backticks are markdown, not a command
+sed -i 's/^none — one code path, nothing varies yet$/| Pattern | Where | Why | Simpler option rejected |\n|---|---|---|---|\n| **Strategy** | `Exporter` | format varies per call | if\/else — a third format is planned |/' "$D1"
+t_msg "…a listed pattern that no diagram names fails" "lists pattern 'Strategy'" bash "$GATES_DIR/design.sh"
+sed -i 's/^sequenceDiagram$/%% pattern: Strategy — format varies per call\nsequenceDiagram/' "$D1"
+t_msg "…and passes the pattern check once a %% pattern: line names it" "missing rendered" bash "$GATES_DIR/design.sh"
 cp "$D1.keep" "$D1"
 rm -f "$D1.keep"
 t_msg "design fails without rendered html" "missing rendered" bash "$GATES_DIR/design.sh"
@@ -1250,6 +1265,8 @@ cat > "$RT/review.md" <<'EOF'
 ```mermaid
 %% sources: US-003, ADR-0001
 %% caption: Text goes in, links come out.
+%% pattern: Strategy — the link format varies per call
+%% pattern: Facade
 flowchart LR
   a --> b
 ```
@@ -1278,6 +1295,8 @@ t "…a # comment inside another fence is no heading" \
 t "…a mmd file is labelled by its name" page_has '<h2>x.mmd</h2>'
 t "…%% caption and %% sources appear on the card" \
   bash -c "grep -q 'class=\"caption\">Text goes in, links come out.' '$RT/page.html' && grep -q 'class=\"sources\">sources: US-003, ADR-0001' '$RT/page.html'"
+t "…each %% pattern line becomes a tag with its reason" \
+  bash -c "grep -q '<li><b>pattern · Strategy</b>the link format varies per call</li>' '$RT/page.html' && grep -q '<li><b>pattern · Facade</b></li>' '$RT/page.html'"
 t "the topbar has a jump link per diagram" \
   test "$(grep -o '<a href="#d[0-9]*">' "$RT/page.html" | wc -l | tr -d ' ')" = "3"
 t "the hero carries eyebrow, status pill and metadata" \

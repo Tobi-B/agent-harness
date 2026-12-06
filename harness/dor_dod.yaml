@@ -65,6 +65,9 @@ design:
   definition_of_done:
     - iteration_file_has_goal_approach_components_test_strategy
     - at_least_one_mermaid_diagram
+    - interfaces_nfr_impact_and_patterns_answered
+    - every_listed_pattern_named_on_a_diagram_pattern_line
+    - every_pattern_justified_against_a_simpler_option (manual)
     - rendered_html_fresh_when_the_design_is_approved
     - user_actually_looked_at_the_rendered_design (manual)
     - iteration_design_approved

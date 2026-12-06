@@ -32,7 +32,7 @@ jobs:
           S=/tmp/scaffold-check/harness
 
           # The tools travel as script + pins, never as fetched binaries.
-          test -f "$S/deps/setup.sh" && test -f "$S/deps/deps.lock" && test -f "$S/deps/render.sh"
+          test -f "$S/deps/setup.sh" && test -f "$S/deps/deps.lock" && test -f "$S/deps/render.sh" && test -f "$S/deps/design-patterns.md"
           test ! -e "$S/deps/bin" && test ! -e "$S/deps/vendor"
           # Strictly local: with deps/bin empty the gates refuse, system yq or not.
           if bash "$S/gates/discover.sh" 2>/dev/null; then
@@ -100,6 +100,7 @@ jobs:
           export OPENCODE_SKILLS_DIR=/tmp/oc-skills
           bash tools/install-skills.sh --target opencode
           test -f /tmp/oc-skills/mermaid-render/render.sh
+          test -f /tmp/oc-skills/design-patterns/SKILL.md
           bash tools/install-skills.sh --check --target all
           # A stale installed copy must be reported, not waved through.
           echo "drift" >> /tmp/skills/harness-init/SKILL.md
@@ -111,3 +112,4 @@ jobs:
           unzip -l /tmp/dist/harness-init.zip | grep -q 'harness-init/SKILL.md'
           unzip -l /tmp/dist/harness-init.zip | grep -q 'harness-init/VERSION'
           unzip -l /tmp/dist/mermaid-render.zip | grep -q 'mermaid-render/render.sh'
+          unzip -l /tmp/dist/design-patterns.zip | grep -q "design-patterns/SKILL.md"

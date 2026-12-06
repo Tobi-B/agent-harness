@@ -1,4 +1,4 @@
-version: 11
+version: 12
 name: lean-harness
 
 # Contract: every criterion listed under a phase's `gate:` block is enforced
@@ -13,7 +13,9 @@ name: lean-harness
 # the expiry never strands a claimed iteration, and `advance.sh reopen` is the
 # decision-gated way back from release (meta-0010). yq, jq and the renderer
 # live in deps/, pinned and fetched by deps/setup.sh; a system-wide copy does
-# not count (meta-0011).
+# not count (meta-0011). A design names its patterns — or none — with the
+# reason and the simpler option it beat, and its diagrams show them
+# (meta-0012, guide in deps/design-patterns.md).
 #
 # Shape:
 #   discover → architect → model → plan → ⟳(design → implement → verify) → release
@@ -129,7 +131,7 @@ phases:
     goal: Design the current iteration — visually — and get it approved before code.
     dor_ref: dor_dod.yaml#design.definition_of_ready
     agent_actions:
-      - propose_patterns_and_approach_for_this_iteration
+      - propose_patterns_and_approach_for_this_iteration   # deps/design-patterns.md; "none" is the default
       - draw_mermaid_uml_for_the_change
       - render_design_to_html_via_deps_render_sh
       - show_rendered_page_to_user
@@ -143,6 +145,8 @@ phases:
         - plan_gate_passed
         - iteration_file_has_goal_approach_components_test_strategy
         - iteration_file_contains_at_least_one_mermaid_diagram
+        - iteration_file_has_non_empty_interfaces_nfr_impact_patterns
+        - every_listed_pattern_is_named_on_a_diagram_pattern_line
         - iteration_file_references_all_its_planned_stories
         - rendered_html_exists_and_is_fresh_until_the_design_is_approved
         - iteration_design_carries_approved_by_marker

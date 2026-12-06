@@ -102,6 +102,7 @@ Bash; macOS needs `brew install bash`.
 | [`harness/`](harness/) | the harness — start at [`harness/README.md`](harness/README.md) |
 | [`skills/harness-init/`](skills/harness-init/) | skill that scaffolds it (bundled copy of `harness/`) |
 | [`skills/mermaid-render/`](skills/mermaid-render/) | skill that makes Mermaid diagrams reviewable |
+| [`skills/design-patterns/`](skills/design-patterns/) | skill for choosing a design pattern (or none), justifying it and marking it in the diagrams |
 | [`AGENTS.md`](AGENTS.md) | portable agent contract |
 | [`tools/`](tools/) | install, package, sync and repo checks |
 
